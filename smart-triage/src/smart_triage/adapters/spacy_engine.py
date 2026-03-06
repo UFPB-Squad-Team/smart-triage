@@ -47,7 +47,8 @@ class SpacyEngine(TextProcessor):
             "quebrado", "defeito", "falha", "estragado", "errado", "falso", "inferior",
             "demora", "atraso", "atrasado", "nunca", "jamais", "nao", "não",
             "triste", "decepcionado", "insatisfeito", "chateado", "problema",
-            "faltou", "faltar", "sumiu", "extraviado", "roubado", "travando"
+            "faltou", "faltar", "sumiu", "extraviado", "roubado", "travando",
+            "mentiroso", "mentira", "raiva", "fria", "bobo", "enrolar", "lixão"
         }
 
     def _get_finance_words(self):
@@ -135,21 +136,28 @@ class SpacyEngine(TextProcessor):
         return token.head.dep_ == "neg"
 
     def _apply_business_rules(self, triage: TriageOutput, 
-                             sentiment_result: dict, text_lower: str) -> TriageOutput:
+                               sentiment_result: dict, text_lower: str) -> TriageOutput:
         
         triage.keywords_found = sentiment_result["keywords"]
         
+        if sentiment_result["sentiment_score"] <= -1:
+            self._apply_negative_sentiment_rules(triage, sentiment_result, text_lower)
+            return triage
+
+        trust_words = {"recomendo", "confiável", "confiança", "ótimo", "excelente", "parabéns", "perfeito"}
+        if any(word in text_lower for word in trust_words):
+            self._apply_positive_sentiment_rules(triage)
+            return triage
+
         if sentiment_result["sentiment_score"] > 0:
             self._apply_positive_sentiment_rules(triage)
-        
         elif sentiment_result["sentiment_score"] < 0:
             self._apply_negative_sentiment_rules(triage, sentiment_result, text_lower)
-        
         else:
             self._apply_neutral_sentiment_rules(triage, text_lower)
         
         return triage
-
+    
     def _apply_positive_sentiment_rules(self, triage: TriageOutput):
         triage.normalized_intent = Intent.ELOGIO
         triage.urgency_level = UrgencyLevel.BAIXA

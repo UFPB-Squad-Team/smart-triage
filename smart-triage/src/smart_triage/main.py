@@ -65,8 +65,8 @@ class SmartTriagePipeline:
 
 
 def main():
-    URL_ALVO = "https://br.trustpilot.com/review/rbaimportados.com"
-    PROCESSING_LIMIT = 30
+    URL_ALVO = "https://br.trustpilot.com/review/bradesco.com.br"
+    PROCESSING_LIMIT = 35
     
     pipeline = SmartTriagePipeline(target_url=URL_ALVO, limit=PROCESSING_LIMIT)
     pipeline.run()
