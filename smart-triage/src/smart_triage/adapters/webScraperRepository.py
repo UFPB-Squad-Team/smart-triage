@@ -1,12 +1,14 @@
 import requests
 from bs4 import BeautifulSoup
 from typing import List
+import time
 from src.smart_triage.ports.repository import TicketRepository
 
 class WebScraperRepository(TicketRepository):
-    """Adaptador que busca reviews do Trustpilot usando BeautifulSoup."""
+    """Adaptador que busca reviews do Trustpilot usando BeautifulSoup com suporte a paginação."""
     
     def __init__(self, url: str):
+        # A URL base deve ser sem o parâmetro de página
         self.url = url
 
     def load_raw_data(self, limit: int = 50) -> List[str]:
@@ -17,31 +19,41 @@ class WebScraperRepository(TicketRepository):
             'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7'
         }
         
-        try:
-            # Usamos requests.get e não re.get
-            response = requests.get(self.url, headers=headers, timeout=10)
-            response.raise_for_status() 
-        except Exception as e:
-            print(f"❌ Erro ao acessar o site: {e}")
-            return []
-
-        soup = BeautifulSoup(response.text, 'html.parser')
-        reviews = []
-
-        # No Trustpilot, o texto do review geralmente fica em um <p> 
-        # com um atributo data-typography que define o estilo.
-        elementos_texto = soup.find_all('p', {'data-service-review-text-typography': 'true'}) 
+        all_reviews = []
+        current_page = 1
         
-        if not elementos_texto:
-            # Fallback caso a classe mude: tenta pegar pelo seletor de corpo de review
-            elementos_texto = soup.select('p[class*="typography_body"]')
+        # Loop para percorrer as páginas até atingir o limite solicitado
+        while len(all_reviews) < limit:
+            # No Trustpilot a paginação é ?page=2, ?page=3, etc.
+            paginated_url = f"{self.url}?page={current_page}"
+            print(f"📄 Coletando página {current_page}...")
+            
+            try:
+                response = requests.get(paginated_url, headers=headers, timeout=10)
+                response.raise_for_status()
+            except Exception as e:
+                print(f"❌ Erro ao acessar a página {current_page}: {e}")
+                break
 
-        for el in elementos_texto:
-            texto = el.get_text(strip=True)
-            if texto:
-                reviews.append(texto)
-                if len(reviews) >= limit:
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # Busca os textos dos reviews
+            elementos_texto = soup.find_all('p', {'data-service-review-text-typography': 'true'})
+            
+            if not elementos_texto:
+                print("🏁 Fim das páginas encontradas ou estrutura alterada.")
+                break
+
+            for el in elementos_texto:
+                text = el.get_text().strip()
+                if text and text not in all_reviews: # Evita duplicados
+                    all_reviews.append(text)
+                
+                if len(all_reviews) >= limit:
                     break
-                    
-        print(f"✅ {len(reviews)} reviews extraídos com sucesso!")
-        return reviews
+            
+            current_page += 1
+            time.sleep(1) # Boas práticas: não sobrecarregar o servidor
+            
+        print(f"✅ {len(all_reviews)} reviews extraídos com sucesso!")
+        return all_reviews[:limit]
