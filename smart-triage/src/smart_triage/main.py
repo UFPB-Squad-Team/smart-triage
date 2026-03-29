@@ -7,6 +7,7 @@ from src.smart_triage.adapters.file_repository import FileRepository
 from src.smart_triage.adapters.regex_engine import RegexEngine
 from src.smart_triage.adapters.spacy_engine import SpacyEngine
 from src.smart_triage.adapters.html_reporter import HtmlReporter
+from src.smart_triage.adapters.webScraperRepository import WebScraperRepository
 
 console = Console()
 
@@ -14,15 +15,15 @@ console = Console()
 class SmartTriagePipeline:
     """Pipeline principal do sistema Smart Triage."""
     
-    def __init__(self, data_path: str = "data/reviews.csv", limit: int = 500):
-        self.data_path = data_path
+    def __init__(self, target_url: str, limit: int = 500):
+        self.target_url = target_url
         self.limit = limit
         self.results = []
     
     def run(self):
         self._print_header()
         
-        repo = FileRepository(self.data_path)
+        repo = WebScraperRepository(url=self.target_url)
         raw_data = repo.load_raw_data(limit=self.limit)
         
         if not raw_data:
@@ -64,10 +65,10 @@ class SmartTriagePipeline:
 
 
 def main():
-    DATA_PATH = "data/reviews.csv"
-    PROCESSING_LIMIT = 10000
+    URL_ALVO = "https://br.trustpilot.com/review/bradesco.com.br"
+    PROCESSING_LIMIT = 35
     
-    pipeline = SmartTriagePipeline(data_path=DATA_PATH, limit=PROCESSING_LIMIT)
+    pipeline = SmartTriagePipeline(target_url=URL_ALVO, limit=PROCESSING_LIMIT)
     pipeline.run()
 
 
